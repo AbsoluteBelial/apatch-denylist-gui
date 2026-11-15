@@ -5,64 +5,88 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Denylist GUI</title>
 <style>
-  :root { --bg:#121417; --card:#1c1f24; --line:#2a2e35; --fg:#e8eaed; --dim:#9aa0a6;
-          --on:#34a853; --warn:#f9ab00; --bad:#ea4335; --acc:#8ab4f8; }
+  /* ---------- theme tokens ---------- */
+  :root, :root[data-theme="dark"] { color-scheme:dark;
+    --bg:#121417; --card:#1c1f24; --line:#2a2e35; --fg:#e8eaed; --dim:#9aa0a6;
+    --on:#34a853; --acc:#8ab4f8; --acc-fg:#10151c; --press:#2a2e35;
+    --sheet:#1e2127; --handle:#4a4f57; --scrim:rgba(0,0,0,.5); --sheet-shadow:0 -8px 32px rgba(0,0,0,.45);
+    --sel:rgba(138,180,248,.14);
+    --warn-bg:#3a2f0b; --warn-fg:#fde293; --bad-bg:#3b1d1d; --bad-fg:#f28b82; --tag-bg:#26292f;
+    --sw-off:#3c4043; --knob:#fff; --toast-bg:#303134; --toast-fg:#e8eaed; }
+  :root[data-theme="light"] { color-scheme:light;
+    --bg:#f6f7f9; --card:#ffffff; --line:#e1e4e8; --fg:#1f2328; --dim:#5f6368;
+    --on:#1e8e3e; --acc:#1a73e8; --acc-fg:#ffffff; --press:#eef0f3;
+    --sheet:#ffffff; --handle:#c4c7cc; --scrim:rgba(0,0,0,.32); --sheet-shadow:0 -8px 32px rgba(0,0,0,.14);
+    --sel:rgba(26,115,232,.10);
+    --warn-bg:#fef7e0; --warn-fg:#7a4f01; --bad-bg:#fce8e6; --bad-fg:#c5221f; --tag-bg:#eef0f3;
+    --sw-off:#9aa0a6; --knob:#fff; --toast-bg:#303134; --toast-fg:#ffffff; }
+
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0; background:var(--bg); color:var(--fg);
          font:15px/1.4 system-ui,-apple-system,"Noto Sans SC","Noto Sans JP","Noto Sans KR",sans-serif;
          padding:env(safe-area-inset-top) 0 80px; }
   header { position:sticky; top:0; z-index:5; background:var(--bg); padding:14px 14px 8px;
            border-bottom:1px solid var(--line); }
-  .top { display:flex; align-items:center; gap:10px; margin-bottom:2px; }
+  .top { display:flex; align-items:center; gap:8px; margin-bottom:2px; }
   h1 { font-size:18px; margin:0; flex:1; }
-  /* language button + bottom sheet */
-  .lang-btn { display:inline-flex; align-items:center; gap:6px; max-width:52%; padding:6px 10px 6px 9px;
-              background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:999px;
-              font-size:13px; line-height:1; transition:background .15s, border-color .15s; }
-  .lang-btn:active { background:#262a31; }
-  .lang-btn:focus-visible, .lang-opt:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
-  .lang-btn svg { flex:none; width:16px; height:16px; }
+  button { font:inherit; cursor:pointer; }
+  button:focus-visible, .opt:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+
+  /* header pill buttons (theme / language) */
+  .pill { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:32px;
+          background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:999px;
+          font-size:13px; line-height:1; transition:background .15s, border-color .15s; }
+  .pill:active { background:var(--press); }
+  .pill svg { flex:none; width:16px; height:16px; }
+  .icon-btn { width:32px; padding:0; }
+  .lang-btn { max-width:50%; padding:0 10px 0 9px; }
+  .lang-btn span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .lang-btn .chev { width:14px; height:14px; color:var(--dim); transition:transform .2s; }
   .lang-btn[aria-expanded="true"] .chev { transform:rotate(180deg); }
-  .lang-btn span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  /* bottom sheet */
   .sheet { position:fixed; inset:0; z-index:50; visibility:hidden; }
   .sheet.open { visibility:visible; }
-  .sheet .scrim { position:absolute; inset:0; background:rgba(0,0,0,.5); opacity:0; transition:opacity .22s; }
+  .sheet .scrim { position:absolute; inset:0; background:var(--scrim); opacity:0; transition:opacity .22s; }
   .sheet.open .scrim { opacity:1; }
   .sheet .panel { position:absolute; left:0; right:0; bottom:0; max-height:78vh; display:flex; flex-direction:column;
-                  background:#1e2127; border-radius:24px 24px 0 0; box-shadow:0 -8px 32px rgba(0,0,0,.45);
+                  background:var(--sheet); border-radius:24px 24px 0 0; box-shadow:var(--sheet-shadow);
                   padding:8px 12px calc(14px + env(safe-area-inset-bottom));
                   transform:translateY(100%); transition:transform .26s cubic-bezier(.2,.8,.2,1); }
   .sheet.open .panel { transform:none; }
-  .sheet .handle { width:36px; height:4px; border-radius:2px; background:#4a4f57; margin:4px auto 12px; flex:none; }
+  .sheet .handle { width:36px; height:4px; border-radius:2px; background:var(--handle); margin:4px auto 12px; flex:none; }
   .sheet h2 { margin:0 8px 8px; font-size:16px; font-weight:600; flex:none; }
   .sheet .opts { overflow-y:auto; overscroll-behavior:contain; }
-  .lang-opt { display:flex; align-items:center; gap:12px; width:100%; padding:12px 14px; margin:2px 0;
-              background:none; border:0; border-radius:14px; color:var(--fg); text-align:left; }
-  .lang-opt:active { background:#2a2e35; }
-  .lang-opt .nm { flex:1; min-width:0; }
-  .lang-opt .nm b { display:block; font-weight:500; font-size:15px; }
-  .lang-opt .nm small { display:block; color:var(--dim); font-size:12px; margin-top:2px; }
-  .lang-opt .ck { width:22px; height:22px; flex:none; color:var(--acc); opacity:0; }
-  .lang-opt[aria-checked="true"] { background:rgba(138,180,248,.14); }
-  .lang-opt[aria-checked="true"] .nm b { color:var(--acc); }
-  .lang-opt[aria-checked="true"] .ck { opacity:1; }
+  .opt { display:flex; align-items:center; gap:12px; width:100%; padding:12px 14px; margin:2px 0;
+         background:none; border:0; border-radius:14px; color:var(--fg); text-align:left; }
+  .opt:active { background:var(--press); }
+  .opt .ic { width:22px; height:22px; flex:none; color:var(--dim); }
+  .opt .nm { flex:1; min-width:0; }
+  .opt .nm b { display:block; font-weight:500; font-size:15px; }
+  .opt .nm small { display:block; color:var(--dim); font-size:12px; margin-top:2px; }
+  .opt .ck { width:22px; height:22px; flex:none; color:var(--acc); opacity:0; }
+  .opt[aria-checked="true"] { background:var(--sel); }
+  .opt[aria-checked="true"] .nm b, .opt[aria-checked="true"] .ic { color:var(--acc); }
+  .opt[aria-checked="true"] .ck { opacity:1; }
   @media (prefers-reduced-motion: reduce) { .sheet .panel, .sheet .scrim, .lang-btn .chev { transition:none; } }
+
   .sub { color:var(--dim); font-size:12px; }
   .bar { display:flex; gap:8px; margin-top:10px; }
   input[type=search] { flex:1; min-width:0; background:var(--card); color:var(--fg); border:1px solid var(--line);
          border-radius:10px; padding:10px 12px; font-size:15px; outline:none; }
+  input[type=search]:focus { border-color:var(--acc); }
+  input[type=search]::placeholder { color:var(--dim); }
   .seg { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
   .chip { background:var(--card); border:1px solid var(--line); color:var(--dim);
           border-radius:999px; padding:6px 12px; font-size:13px; }
-  .chip.act { color:var(--bg); background:var(--acc); border-color:var(--acc); }
-  button { font:inherit; cursor:pointer; }
+  .chip.act { color:var(--acc-fg); background:var(--acc); border-color:var(--acc); }
   .btn { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:10px;
          padding:9px 12px; font-size:14px; white-space:nowrap; }
-  .btn.pri { background:var(--acc); color:#10151c; border-color:var(--acc); font-weight:600; }
+  .btn:active { background:var(--press); }
+  .btn.pri { background:var(--acc); color:var(--acc-fg); border-color:var(--acc); font-weight:600; }
   .btn.sm { padding:5px 10px; font-size:13px; }
   #banner { display:none; margin:10px 14px 0; padding:10px 12px; border-radius:10px;
-            background:#3a2f0b; color:#fde293; font-size:13px; align-items:center; gap:10px; }
+            background:var(--warn-bg); color:var(--warn-fg); font-size:13px; align-items:center; gap:10px; }
   #banner.show { display:flex; }
   #banner span { flex:1; }
   #scanBox { display:none; margin:10px 14px 0; background:var(--card); border:1px solid var(--line);
@@ -73,31 +97,42 @@
   li.app { display:flex; align-items:center; gap:10px; padding:11px 14px; border-bottom:1px solid var(--line); }
   li.app .name { flex:1; min-width:0; word-break:break-all; font-size:14px; }
   .tag { font-size:11px; border-radius:6px; padding:1px 6px; margin-left:6px; vertical-align:1px; white-space:nowrap; }
-  .tag.pairip { background:#3b1d1d; color:#f28b82; }
-  .tag.rootcheck { background:#3a2f0b; color:#fde293; }
-  .tag.other { background:#26292f; color:var(--dim); }
+  .tag.pairip { background:var(--bad-bg); color:var(--bad-fg); }
+  .tag.rootcheck { background:var(--warn-bg); color:var(--warn-fg); }
+  .tag.other { background:var(--tag-bg); color:var(--dim); }
   /* switch */
   .sw { position:relative; width:46px; height:26px; flex:none; }
   .sw input { opacity:0; width:0; height:0; }
-  .sw i { position:absolute; inset:0; background:#3c4043; border-radius:26px; transition:.18s; }
+  .sw i { position:absolute; inset:0; background:var(--sw-off); border-radius:26px; transition:.18s; }
   .sw i::before { content:""; position:absolute; width:20px; height:20px; left:3px; top:3px;
-                  background:#fff; border-radius:50%; transition:.18s; }
+                  background:var(--knob); border-radius:50%; transition:.18s; box-shadow:0 1px 2px rgba(0,0,0,.25); }
   .sw input:checked + i { background:var(--on); }
   .sw input:checked + i::before { transform:translateX(20px); }
   .sw input:disabled + i { opacity:.5; }
-  #msg { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#303134;
-         color:var(--fg); padding:9px 14px; border-radius:10px; font-size:13px; opacity:0;
-         transition:opacity .2s; pointer-events:none; max-width:90%; }
+  .sw input:focus-visible + i { outline:2px solid var(--acc); outline-offset:2px; }
+  #msg { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--toast-bg);
+         color:var(--toast-fg); padding:9px 14px; border-radius:10px; font-size:13px; opacity:0;
+         transition:opacity .2s; pointer-events:none; max-width:90%; box-shadow:0 4px 16px rgba(0,0,0,.25); }
   #msg.show { opacity:1; }
   .empty { color:var(--dim); text-align:center; padding:30px 14px; }
-  .err { color:#f28b82; padding:20px 14px; line-height:1.6; }
+  .err { color:var(--bad-fg); padding:20px 14px; line-height:1.6; }
 </style>
+<script>
+  /* apply the saved theme before first paint, so there is no flash of the wrong theme */
+  (function () {
+    var pref = "system";
+    try { pref = localStorage.getItem("denylist_gui.theme") || "system"; } catch (e) {}
+    var dark = pref === "dark" || (pref !== "light" && !(window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches));
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  })();
+</script>
 </head>
 <body>
 <header>
   <div class="top">
     <h1>Denylist GUI</h1>
-    <button class="lang-btn" id="langBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="langSheet">
+    <button class="pill icon-btn" id="themeBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet"></button>
+    <button class="pill lang-btn" id="langBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>
       <span id="langName"></span>
@@ -125,12 +160,12 @@
 <ul id="list"></ul>
 <div id="msg"></div>
 
-<div class="sheet" id="langSheet" role="dialog" aria-modal="true" aria-labelledby="langTitle">
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="scrim" data-close></div>
   <div class="panel">
     <div class="handle" data-close></div>
-    <h2 id="langTitle"></h2>
-    <div class="opts" id="langOpts" role="radiogroup" aria-labelledby="langTitle"></div>
+    <h2 id="sheetTitle"></h2>
+    <div class="opts" id="sheetOpts" role="radiogroup" aria-labelledby="sheetTitle"></div>
   </div>
 </div>
 
@@ -152,7 +187,8 @@ const I18N = {
     noBridge: "未检测到 WebUI 桥(ksu.exec)。<br>请在 <b>APatch → 模块 → Denylist GUI → 打开</b> 中使用本界面；若 APatch 版本不支持 WebUI，可用 WebUI X / KsuWebUI 打开本模块。",
     readFail: "读取失败：{e}", scanning: "扫描中…", scanNone: "没有发现未隐藏的崩溃 App 👍", scanFail: "扫描失败：{e}",
     confirmReboot: "现在重启手机让 denylist 生效？", rebootFail: "重启失败：{e}",
-    tagSys: "系统", tagPairip: "PairIP", tagRoot: "防Root", tagCrash: "崩溃", lang: "语言" },
+    tagSys: "系统", tagPairip: "PairIP", tagRoot: "防Root", tagCrash: "崩溃", lang: "语言",
+    theme: "主题", themeSystem: "跟随系统", themeSystemSub: "随手机深色模式自动切换", themeLight: "浅色", themeDark: "深色" },
 
   "zh-TW": { _name: "繁體中文",
     sub: "開關開啟 = 對該 App 隱藏 Root(乾淨環境，不注入模組)。變更需<b>重新開機</b>才會生效。",
@@ -165,7 +201,8 @@ const I18N = {
     noBridge: "未偵測到 WebUI 橋接(ksu.exec)。<br>請在 <b>APatch → 模組 → Denylist GUI → 開啟</b> 中使用本介面；若 APatch 版本不支援 WebUI，可用 WebUI X / KsuWebUI 開啟本模組。",
     readFail: "讀取失敗：{e}", scanning: "掃描中…", scanNone: "沒有發現未隱藏的閃退 App 👍", scanFail: "掃描失敗：{e}",
     confirmReboot: "現在重新開機讓 denylist 生效？", rebootFail: "重新開機失敗：{e}",
-    tagSys: "系統", tagPairip: "PairIP", tagRoot: "防Root", tagCrash: "閃退", lang: "語言" },
+    tagSys: "系統", tagPairip: "PairIP", tagRoot: "防Root", tagCrash: "閃退", lang: "語言",
+    theme: "主題", themeSystem: "跟隨系統", themeSystemSub: "隨手機深色模式自動切換", themeLight: "淺色", themeDark: "深色" },
 
   "en": { _name: "English",
     sub: "Switch on = hide root from that app (clean environment, no modules injected). Changes take effect after a <b>reboot</b>.",
@@ -178,7 +215,8 @@ const I18N = {
     noBridge: "WebUI bridge (ksu.exec) not found.<br>Open this page from <b>APatch → Modules → Denylist GUI → Open</b>. If your APatch version has no WebUI support, open the module with WebUI X or KsuWebUI.",
     readFail: "Could not read the list: {e}", scanning: "Scanning…", scanNone: "No crashed apps without hidden root 👍", scanFail: "Scan failed: {e}",
     confirmReboot: "Reboot now so the denylist takes effect?", rebootFail: "Reboot failed: {e}",
-    tagSys: "System", tagPairip: "PairIP", tagRoot: "Root check", tagCrash: "Crash", lang: "Language" },
+    tagSys: "System", tagPairip: "PairIP", tagRoot: "Root check", tagCrash: "Crash", lang: "Language",
+    theme: "Theme", themeSystem: "System default", themeSystemSub: "Follows your phone's dark mode setting", themeLight: "Light", themeDark: "Dark" },
 
   "ja": { _name: "日本語",
     sub: "スイッチ ON = そのアプリから Root を隠す(クリーンな環境、モジュールを注入しない)。変更は<b>再起動</b>後に反映されます。",
@@ -191,7 +229,8 @@ const I18N = {
     noBridge: "WebUI ブリッジ(ksu.exec)が見つかりません。<br><b>APatch → モジュール → Denylist GUI → 開く</b> からこの画面を開いてください。お使いの APatch が WebUI に対応していない場合は、WebUI X または KsuWebUI でモジュールを開いてください。",
     readFail: "一覧を読み込めませんでした: {e}", scanning: "スキャン中…", scanNone: "Root 未隠蔽のクラッシュしたアプリはありません 👍", scanFail: "スキャンに失敗しました: {e}",
     confirmReboot: "denylist を反映するために今すぐ再起動しますか?", rebootFail: "再起動に失敗しました: {e}",
-    tagSys: "システム", tagPairip: "PairIP", tagRoot: "Root 検出", tagCrash: "クラッシュ", lang: "言語" },
+    tagSys: "システム", tagPairip: "PairIP", tagRoot: "Root 検出", tagCrash: "クラッシュ", lang: "言語",
+    theme: "テーマ", themeSystem: "システム設定に従う", themeSystemSub: "端末のダークモード設定に合わせて切り替え", themeLight: "ライト", themeDark: "ダーク" },
 
   "ko": { _name: "한국어",
     sub: "스위치 켜기 = 해당 앱에서 루트 숨기기(깨끗한 환경, 모듈 주입 안 함). 변경 사항은 <b>재부팅</b> 후 적용됩니다.",
@@ -204,7 +243,8 @@ const I18N = {
     noBridge: "WebUI 브리지(ksu.exec)를 찾을 수 없습니다.<br><b>APatch → 모듈 → Denylist GUI → 열기</b>에서 이 화면을 여세요. 사용 중인 APatch가 WebUI를 지원하지 않으면 WebUI X 또는 KsuWebUI로 모듈을 여세요.",
     readFail: "목록을 읽지 못했습니다: {e}", scanning: "검사 중…", scanNone: "루트를 숨기지 않은 충돌 앱이 없습니다 👍", scanFail: "검사 실패: {e}",
     confirmReboot: "denylist를 적용하려면 지금 재부팅할까요?", rebootFail: "재부팅 실패: {e}",
-    tagSys: "시스템", tagPairip: "PairIP", tagRoot: "루트 감지", tagCrash: "충돌", lang: "언어" },
+    tagSys: "시스템", tagPairip: "PairIP", tagRoot: "루트 감지", tagCrash: "충돌", lang: "언어",
+    theme: "테마", themeSystem: "시스템 설정 따르기", themeSystemSub: "휴대폰의 다크 모드 설정에 맞춰 전환", themeLight: "라이트", themeDark: "다크" },
 
   "ru": { _name: "Русский",
     sub: "Включено = скрыть root от приложения (чистая среда, модули не внедряются). Изменения применяются после <b>перезагрузки</b>.",
@@ -217,7 +257,8 @@ const I18N = {
     noBridge: "Мост WebUI (ksu.exec) не найден.<br>Откройте эту страницу через <b>APatch → Модули → Denylist GUI → Открыть</b>. Если ваша версия APatch не поддерживает WebUI, откройте модуль в WebUI X или KsuWebUI.",
     readFail: "Не удалось прочитать список: {e}", scanning: "Поиск…", scanNone: "Упавших приложений без скрытого root нет 👍", scanFail: "Ошибка поиска: {e}",
     confirmReboot: "Перезагрузить сейчас, чтобы применить denylist?", rebootFail: "Не удалось перезагрузить: {e}",
-    tagSys: "Системное", tagPairip: "PairIP", tagRoot: "Проверка root", tagCrash: "Сбой", lang: "Язык" },
+    tagSys: "Системное", tagPairip: "PairIP", tagRoot: "Проверка root", tagCrash: "Сбой", lang: "Язык",
+    theme: "Тема", themeSystem: "Как в системе", themeSystemSub: "Следует настройке тёмной темы телефона", themeLight: "Светлая", themeDark: "Тёмная" },
 
   "es": { _name: "Español",
     sub: "Activado = ocultar root a esa app (entorno limpio, sin módulos inyectados). Los cambios se aplican tras <b>reiniciar</b>.",
@@ -230,7 +271,8 @@ const I18N = {
     noBridge: "No se encontró el puente WebUI (ksu.exec).<br>Abre esta página desde <b>APatch → Módulos → Denylist GUI → Abrir</b>. Si tu versión de APatch no admite WebUI, abre el módulo con WebUI X o KsuWebUI.",
     readFail: "No se pudo leer la lista: {e}", scanning: "Buscando…", scanNone: "No hay apps cerradas sin root oculto 👍", scanFail: "Error al buscar: {e}",
     confirmReboot: "¿Reiniciar ahora para aplicar la denylist?", rebootFail: "Error al reiniciar: {e}",
-    tagSys: "Sistema", tagPairip: "PairIP", tagRoot: "Detecta root", tagCrash: "Cierre", lang: "Idioma" },
+    tagSys: "Sistema", tagPairip: "PairIP", tagRoot: "Detecta root", tagCrash: "Cierre", lang: "Idioma",
+    theme: "Tema", themeSystem: "Predeterminado del sistema", themeSystemSub: "Sigue el modo oscuro del teléfono", themeLight: "Claro", themeDark: "Oscuro" },
 };
 const LANG_KEY = "denylist_gui.lang";
 
@@ -259,8 +301,7 @@ function applyStatic() {
   document.querySelectorAll("[data-i18n-ph]").forEach(el => el.placeholder = t(el.dataset.i18nPh));
   document.getElementById("langName").textContent = I18N[lang]._name;
   document.getElementById("langBtn").setAttribute("aria-label", t("lang") + ": " + I18N[lang]._name);
-  document.getElementById("langTitle").textContent = t("lang");
-  document.querySelectorAll(".lang-opt").forEach(o => o.setAttribute("aria-checked", String(o.dataset.lang === lang)));
+  updateThemeBtn();
   document.getElementById("sysBtn").textContent = t(showSys ? "sysOn" : "sysOff");
   document.getElementById("pendingTxt").innerHTML = t("pending", { n: changed });
 }
@@ -410,43 +451,106 @@ async function scan() {
 }
 
 /* ---------- wiring ---------- */
-/* language bottom sheet (replaces the native <select>, which Android WebView renders as an old system dialog) */
+/* ---------- theme ---------- */
+const THEME_KEY = "denylist_gui.theme";
+const THEMES = ["system", "light", "dark"];
+let themePref = (() => {
+  try { const v = localStorage.getItem(THEME_KEY); return THEMES.includes(v) ? v : "system"; } catch (e) { return "system"; }
+})();
+const mqLight = window.matchMedia ? matchMedia("(prefers-color-scheme: light)") : null;
+const ICONS = {
+  auto: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/>',
+  sun:  '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+  moon: '<path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+};
+const icon = (name, cls) => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${name === "check" ? 2.4 : 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+const THEME_META = { system: ["themeSystem", "themeSystemSub", "auto"], light: ["themeLight", "", "sun"], dark: ["themeDark", "", "moon"] };
+
+function applyTheme() {
+  const dark = themePref === "dark" || (themePref === "system" && !(mqLight && mqLight.matches));
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  updateThemeBtn();
+}
+function updateThemeBtn() {
+  const btn = document.getElementById("themeBtn"); if (!btn) return;
+  const [nameKey, , ic] = THEME_META[themePref];
+  btn.innerHTML = icon(ic);
+  btn.setAttribute("aria-label", t("theme") + ": " + t(nameKey));
+  btn.title = t("theme");
+}
+function setTheme(v) {
+  if (!THEMES.includes(v)) return;
+  themePref = v;
+  try { localStorage.setItem(THEME_KEY, v); } catch (e) {}
+  applyTheme();
+}
+if (mqLight) {
+  const onSys = () => { if (themePref === "system") applyTheme(); };
+  mqLight.addEventListener ? mqLight.addEventListener("change", onSys) : mqLight.addListener(onSys);
+}
+
+/* ---------- bottom sheet (shared by language and theme) ----------
+ * Replaces the native <select>, which Android WebView renders as an old system dialog. */
 const LANG_EN = { "zh-CN": "Chinese (Simplified)", "zh-TW": "Chinese (Traditional)", en: "English",
                   ja: "Japanese", ko: "Korean", ru: "Russian", es: "Spanish" };
-const sheet = document.getElementById("langSheet"), langBtn = document.getElementById("langBtn");
-const opts = document.getElementById("langOpts"), panel = sheet.querySelector(".panel");
-const CHECK_SVG = '<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-Object.keys(I18N).forEach(k => {
-  const b = document.createElement("button");
-  b.type = "button"; b.className = "lang-opt"; b.dataset.lang = k; b.lang = k; b.setAttribute("role", "radio");
-  const nm = document.createElement("span"); nm.className = "nm";
-  const main = document.createElement("b"); main.textContent = I18N[k]._name; nm.appendChild(main);
-  if (LANG_EN[k] && LANG_EN[k] !== I18N[k]._name) {
-    const sub = document.createElement("small"); sub.textContent = LANG_EN[k]; sub.lang = "en"; nm.appendChild(sub);
+const sheet = document.getElementById("sheet"), panel = sheet.querySelector(".panel");
+const opts = document.getElementById("sheetOpts"), sheetTitle = document.getElementById("sheetTitle");
+const langBtn = document.getElementById("langBtn"), themeBtn = document.getElementById("themeBtn");
+let sheetKind = null, sheetTrigger = null;
+
+function sheetItems(kind) {
+  if (kind === "lang") {
+    return Object.keys(I18N).map(k => ({ value: k, name: I18N[k]._name, lang: k,
+      sub: LANG_EN[k] && LANG_EN[k] !== I18N[k]._name ? LANG_EN[k] : "", checked: k === lang }));
   }
-  b.appendChild(nm); b.insertAdjacentHTML("beforeend", CHECK_SVG);
-  b.onclick = () => { setLang(k); closeSheet(); };
-  opts.appendChild(b);
-});
+  return THEMES.map(v => { const [n, sub, ic] = THEME_META[v];
+    return { value: v, name: t(n), sub: sub ? t(sub) : "", icon: ic, checked: v === themePref }; });
+}
+function buildSheet(kind) {
+  sheetTitle.textContent = t(kind === "lang" ? "lang" : "theme");
+  opts.innerHTML = "";
+  sheetItems(kind).forEach(it => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "opt"; b.dataset.value = it.value;
+    b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(it.checked));
+    if (it.lang) b.lang = it.lang;
+    if (it.icon) b.insertAdjacentHTML("beforeend", icon(it.icon, "ic"));
+    const nm = document.createElement("span"); nm.className = "nm";
+    const main = document.createElement("b"); main.textContent = it.name; nm.appendChild(main);
+    if (it.sub) {
+      const sub = document.createElement("small"); sub.textContent = it.sub;
+      if (kind === "lang") sub.lang = "en";
+      nm.appendChild(sub);
+    }
+    b.appendChild(nm); b.insertAdjacentHTML("beforeend", icon("check", "ck"));
+    b.onclick = () => { kind === "lang" ? setLang(it.value) : setTheme(it.value); closeSheet(); };
+    opts.appendChild(b);
+  });
+}
 
 let sheetHist = false;   // a history entry was pushed so the Android back gesture closes the sheet
 const isOpen = () => sheet.classList.contains("open");
-function openSheet() {
+function openSheet(kind, trigger) {
   if (isOpen()) return;
-  sheet.classList.add("open"); langBtn.setAttribute("aria-expanded", "true");
+  sheetKind = kind; sheetTrigger = trigger;
+  buildSheet(kind);
+  sheet.classList.add("open"); trigger.setAttribute("aria-expanded", "true");
   document.body.style.overflow = "hidden";
   try { history.pushState({ dgSheet: 1 }, ""); sheetHist = true; } catch (e) { sheetHist = false; }
   setTimeout(() => (opts.querySelector('[aria-checked="true"]') || opts.firstElementChild).focus(), 60);
 }
 function closeSheet(fromPopstate) {
   if (!isOpen()) return;
-  sheet.classList.remove("open"); langBtn.setAttribute("aria-expanded", "false");
+  sheet.classList.remove("open");
   document.body.style.overflow = "";
   if (sheetHist && !fromPopstate) history.back();
   sheetHist = false;
-  langBtn.focus({ preventScroll: true });
+  if (sheetTrigger) { sheetTrigger.setAttribute("aria-expanded", "false"); sheetTrigger.focus({ preventScroll: true }); }
+  sheetKind = null;
 }
-langBtn.onclick = openSheet;
+langBtn.onclick = () => openSheet("lang", langBtn);
+themeBtn.onclick = () => openSheet("theme", themeBtn);
 sheet.addEventListener("click", e => { if (e.target.closest("[data-close]")) closeSheet(); });
 window.addEventListener("popstate", () => closeSheet(true));
 document.addEventListener("keydown", e => {
@@ -492,6 +596,7 @@ document.getElementById("rebootBtn").onclick = () => {
   if (confirm(t("confirmReboot"))) sh("svc power reboot || reboot").catch(e => toast(t("rebootFail", { e: e.message })));
 };
 
+applyTheme();
 applyStatic();
 load();
 </script>

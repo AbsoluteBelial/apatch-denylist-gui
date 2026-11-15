@@ -2,7 +2,11 @@
 
 [中文](#中文) | [English](#english)
 
-<p align="center"><img src="docs/screenshot.jpg" width="320" alt="screenshot"></p>
+<p align="center">
+  <img src="docs/screenshot.jpg" width="300" alt="Dark theme">
+  &nbsp;
+  <img src="docs/screenshot-light.jpg" width="300" alt="Light theme">
+</p>
 
 ---
 
@@ -16,6 +20,7 @@
 
 - 列出所有第三方应用,每个 App 一个开关,打开即隐藏 Root
 - **多语言界面**:简体中文、繁體中文、English、日本語、한국어、Русский、Español。首次打开按系统语言自动选择,右上角可随时切换,选择会被记住
+- **浅色 / 深色主题**:可选跟随系统、浅色、深色。默认跟随手机的深色模式并实时切换,手动选择会被记住
 - 按包名搜索,按「全部 / 已隐藏 / 未隐藏」筛选,可选显示系统应用(已隐藏 Root 的系统应用总是显示)
 - **扫描崩溃**:读取本次开机以来的 crash 日志,列出崩溃过、但还没隐藏 Root 的 App,并标注原因:
   - `PairIP`:崩溃发生在 `libpairipcore.so`,即 Google Play 的 PairIP 防篡改检测到注入环境
@@ -124,6 +129,7 @@ It is meant for setups where you want root, but banking, payment or Play-integri
 
 - Lists all user apps, one switch per app; on means root is hidden from that app
 - **Multilingual UI**: 简体中文, 繁體中文, English, 日本語, 한국어, Русский, Español. Picks your system language on first launch; switch any time from the menu in the top-right corner, and your choice is remembered
+- **Light / dark theme**: System default, Light or Dark. Follows your phone's dark mode by default and switches live; a manual choice is remembered
 - Search by package name, filter by All / Hidden / Not hidden, optionally show system apps (system apps that already have root hidden are always shown)
 - **Crash scan**: reads the crash log since boot and lists apps that crashed but don't have root hidden yet, tagged by cause:
   - `PairIP`: the crash is in `libpairipcore.so`, meaning Google Play's PairIP anti-tamper detected the injected environment
