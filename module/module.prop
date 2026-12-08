@@ -1,6 +1,6 @@
 id=denylist_gui
 name=Denylist GUI (APatch)
-version=v1.2
-versionCode=3
+version=v1.3
+versionCode=4
 author=AbsoluteBelial
-description=Manage the APatch denylist from a WebUI: hide root per app, crash scan, 7 UI languages, light/dark theme. Reboot to apply. / 图形化管理 APatch denylist，按应用隐藏 Root，支持 7 种界面语言和浅色/深色主题，改动需重启生效。
+description=Manage the APatch denylist from a WebUI: hide root per app, RASP/PairIP crash scan, Zygisk enforce & GMS/Root guards, 7 languages, light/dark theme. / 图形化管理 APatch denylist，支持 RASP/PairIP 崩溃扫描、Zygisk 模式与 GMS/Root 防误操作护栏、7 种语言与浅/深色主题。

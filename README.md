@@ -22,16 +22,24 @@
 - **多语言界面**:简体中文、繁體中文、English、日本語、한국어、Русский、Español。首次打开按系统语言自动选择,右上角可随时切换,选择会被记住
 - **浅色 / 深色主题**:可选跟随系统、浅色、深色。默认跟随手机的深色模式并实时切换,手动选择会被记住
 - 按包名搜索,按「全部 / 已隐藏 / 未隐藏」筛选,可选显示系统应用(已隐藏 Root 的系统应用总是显示)
-- **扫描崩溃**:读取本次开机以来的 crash 日志,列出崩溃过、但还没隐藏 Root 的 App,并标注原因:
+- **扫描崩溃**:合并读取本次开机以来的 `logcat` 崩溃缓冲与 `/data/system/dropbox` 持久化崩溃记录,列出崩溃过、但还没隐藏 Root 的 App,并标注原因:
   - `PairIP`:崩溃发生在 `libpairipcore.so`,即 Google Play 的 PairIP 防篡改检测到注入环境
+  - `内存盾`:原生层触发 `SEGV_ACCERR` / 不可执行内存保护错误,常见于金融/支付 App 的 RASP 盾检测到模块注入或影子映射
   - `防Root`:抛出 `TerminateException`,App 自己检测到 Root 后主动退出
   - `崩溃`:其他原因
+- **防误操作护栏**:
+  - **Zygisk 模式自检**:检测到 Zygisk Next 未处于 `Enforced (1)`(例如误设为 `Unmount Only (2)` 或关闭)时,在页面顶部自动提醒
+  - **Play Integrity (PIF) 护栏**:对 `com.google.android.gms` 标注 `PIF` 并在尝试隐藏前二次确认,防止在 Enforced 模式下误拦截 PIF 注入导致 Play Integrity 失败
+  - **Root 授权互斥保护**:对 APatch 中已授予 SuperUser(`allow=1`)的应用标注 `已授Root`,加入 denylist 前需二次确认并同步清除 `allow`,避免产生冲突配置
+- **APatch 模块快捷操作(`action.sh`)**:支持在新版 APatch 模块列表直接点「执行」,快速输出环境状态与未隐藏的崩溃 App
 - 改动后提示待重启项,可一键重启
 - 每次开机后首次修改前,自动备份 `package_config`(保留最近 10 份)
 
 ### 安全设计
 
-- **只改 `exclude` 字段**,不碰 `allow`(su 授权)、uid 和 SELinux 上下文字段。你给其他 App 授予的 Root 权限不受影响
+- **只改 `exclude` 字段**,默认不碰 `allow`(su 授权)、uid 和 SELinux 上下文字段;仅当用户显式确认对已授 Root 应用隐藏时才同步撤销其 `allow`,避免与 APatch 互斥规则冲突
+- **复用 APatch 官方锁文件**:写操作通过 `/data/adb/ap/package_config.lock`(`flock`)加锁,避免与 APatch 管理器或 `apd uid-listener` 并发写冲突
+- **双空间/多用户安全**:查询包列表与 UID 时限定 `--user 0` 并使用精确字面匹配,避免 Island / 工作空间双开导致重复 UID 写坏 CSV
 - 写回文件时覆盖原内容,不替换文件本身,所以文件权限和 SELinux 标签保持不变
 - 包名先做白名单校验(`[A-Za-z0-9._]`),再拼进 shell 命令,防止命令注入
 
@@ -73,10 +81,12 @@
 
 ```sh
 D=/data/adb/modules/denylist_gui/denyctl.sh
-sh $D list             # 输出 包名|是否隐藏(0/1)|类型(u=第三方 s=系统)
-sh $D add com.example  # 加入 denylist(exclude=1)
-sh $D del com.example  # 移出 denylist(exclude=0,保留该行其余字段)
-sh $D scan             # 本次开机以来崩溃过的 App:包名|pairip/rootcheck/other
+sh $D status                # 输出 APatch 版本、Zygisk 模式、denylist_enforce 及统计数
+sh $D list                  # 输出 包名|是否隐藏(0/1)|类型(u=第三方 s=系统)|已授Root(0/1)
+sh $D add com.example       # 加入 denylist(exclude=1;若该包已授Root则拒绝并提示)
+sh $D add com.example force # 强制加入 denylist 并撤销其 allow=1 授权
+sh $D del com.example       # 移出 denylist(exclude=0,保留该行其余字段)
+sh $D scan                  # 本次开机以来崩溃过的 App:包名|pairip/rasp/rootcheck/other
 ```
 
 从备份恢复:
@@ -100,7 +110,8 @@ python build.py   # 生成 dist/denylist_gui-<版本>.zip
 module/                    模块本体(打进 zip 的内容)
 ├── module.prop            模块信息
 ├── customize.sh           安装时设置权限
-├── denyctl.sh             后端:list / add / del / scan
+├── action.sh              APatch 模块快捷操作(状态检查 + 崩溃扫描)
+├── denyctl.sh             后端:status / list / add / del / scan
 ├── webroot/index.html     WebUI 界面
 └── META-INF/...           标准模块安装器
 build.py                   打包脚本
@@ -131,16 +142,24 @@ It is meant for setups where you want root, but banking, payment or Play-integri
 - **Multilingual UI**: 简体中文, 繁體中文, English, 日本語, 한국어, Русский, Español. Picks your system language on first launch; switch any time from the menu in the top-right corner, and your choice is remembered
 - **Light / dark theme**: System default, Light or Dark. Follows your phone's dark mode by default and switches live; a manual choice is remembered
 - Search by package name, filter by All / Hidden / Not hidden, optionally show system apps (system apps that already have root hidden are always shown)
-- **Crash scan**: reads the crash log since boot and lists apps that crashed but don't have root hidden yet, tagged by cause:
+- **Crash scan**: combines the `logcat` crash buffer and persistent `/data/system/dropbox` crash logs since boot, listing apps that crashed without root hidden, tagged by cause:
   - `PairIP`: the crash is in `libpairipcore.so`, meaning Google Play's PairIP anti-tamper detected the injected environment
+  - `RASP`: native `SEGV_ACCERR` / non-executable memory fault, typical of banking/payment RASP shields catching injected code or shadow mappings
   - `Root check`: a `TerminateException`, where the app detected root and quit on purpose
   - `Crash`: any other cause
+- **Safety guardrails**:
+  - **Zygisk mode check**: shows an advisory banner if Zygisk Next is not in `Enforced (1)` mode (e.g. `Unmount Only (2)` or disabled)
+  - **Play Integrity (PIF) guard**: badges `com.google.android.gms` with `PIF` and asks for confirmation before hiding root from it, preventing accidental PIF breakage under Enforced mode
+  - **Root-grant mutual-exclusion guard**: badges APatch SuperUser-granted apps (`allow=1`) with `Root` and asks for confirmation before hiding root (revoking `allow` cleanly so `package_config` never enters an inconsistent state)
+- **APatch module action (`action.sh`)**: tap Action in newer APatch managers to print environment status and newly crashed unexcluded apps directly
 - Shows how many changes are waiting for a reboot, with a one-tap reboot button
 - Backs up `package_config` before the first change after each boot (keeps the last 10)
 
 ### Safety
 
-- **Only the `exclude` field is changed.** The `allow` (su grant), uid and SELinux context fields stay as they are, so root grants for your other apps are untouched
+- **Only the `exclude` field is changed** by default. `allow` (su grant), uid and SELinux context fields stay untouched unless you explicitly confirm hiding a root-granted app (in which case `allow` is cleared cleanly to stay consistent with APatch)
+- **APatch lock coordination**: writes acquire `/data/adb/ap/package_config.lock` via `flock`, preventing races with APatch Manager or `apd uid-listener`
+- **Multi-user / work-profile safe**: package and UID lookups scope to `--user 0` with exact string matching so dual-space / Island setups never corrupt CSV rows
 - The file is overwritten in place rather than replaced, so its permissions and SELinux label stay the same
 - Package names are checked against an allow-list (`[A-Za-z0-9._]`) before they go into a shell command, which prevents command injection
 
@@ -182,10 +201,12 @@ The UI runs `denyctl.sh`, which you can also call from a root shell:
 
 ```sh
 D=/data/adb/modules/denylist_gui/denyctl.sh
-sh $D list             # package|hidden(0/1)|kind(u=user s=system)
-sh $D add com.example  # add to denylist (exclude=1)
-sh $D del com.example  # remove from denylist (exclude=0, other fields kept)
-sh $D scan             # apps that crashed since boot: package|pairip/rootcheck/other
+sh $D status                # APatch version, Zygisk mode, denylist_enforce and counts
+sh $D list                  # package|hidden(0/1)|kind(u=user s=system)|root_granted(0/1)
+sh $D add com.example       # add to denylist (exclude=1; refuses if allow=1)
+sh $D add com.example force # force add to denylist and revoke allow=1
+sh $D del com.example       # remove from denylist (exclude=0, other fields kept)
+sh $D scan                  # apps that crashed since boot: package|pairip/rasp/rootcheck/other
 ```
 
 Restore a backup:
@@ -209,7 +230,8 @@ python build.py   # writes dist/denylist_gui-<version>.zip
 module/                    the module itself (what goes into the zip)
 ├── module.prop            module metadata
 ├── customize.sh           sets permissions on install
-├── denyctl.sh             backend: list / add / del / scan
+├── action.sh              APatch module action (status & crash scan)
+├── denyctl.sh             backend: status / list / add / del / scan
 ├── webroot/index.html     WebUI
 └── META-INF/...           standard module installer
 build.py                   packaging script

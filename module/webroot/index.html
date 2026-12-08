@@ -24,8 +24,9 @@
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0; background:var(--bg); color:var(--fg);
          font:15px/1.4 system-ui,-apple-system,"Noto Sans SC","Noto Sans JP","Noto Sans KR",sans-serif;
-         padding:env(safe-area-inset-top) 0 80px; }
-  header { position:sticky; top:0; z-index:5; background:var(--bg); padding:14px 14px 8px;
+         padding:0 0 calc(80px + env(safe-area-inset-bottom)); }
+  header { position:sticky; top:0; z-index:5; background:var(--bg);
+           padding:calc(14px + env(safe-area-inset-top)) 14px 8px;
            border-bottom:1px solid var(--line); }
   .top { display:flex; align-items:center; gap:8px; margin-bottom:2px; }
   h1 { font-size:18px; margin:0; flex:1; }
@@ -85,6 +86,9 @@
   .btn:active { background:var(--press); }
   .btn.pri { background:var(--acc); color:var(--acc-fg); border-color:var(--acc); font-weight:600; }
   .btn.sm { padding:5px 10px; font-size:13px; }
+  #envWarn { display:none; margin:10px 14px 0; padding:10px 12px; border-radius:10px;
+             background:var(--bad-bg); color:var(--bad-fg); font-size:13px; line-height:1.45; }
+  #envWarn.show { display:block; }
   #banner { display:none; margin:10px 14px 0; padding:10px 12px; border-radius:10px;
             background:var(--warn-bg); color:var(--warn-fg); font-size:13px; align-items:center; gap:10px; }
   #banner.show { display:flex; }
@@ -97,8 +101,9 @@
   li.app { display:flex; align-items:center; gap:10px; padding:11px 14px; border-bottom:1px solid var(--line); }
   li.app .name { flex:1; min-width:0; word-break:break-all; font-size:14px; }
   .tag { font-size:11px; border-radius:6px; padding:1px 6px; margin-left:6px; vertical-align:1px; white-space:nowrap; }
-  .tag.pairip { background:var(--bad-bg); color:var(--bad-fg); }
-  .tag.rootcheck { background:var(--warn-bg); color:var(--warn-fg); }
+  .tag.pairip, .tag.rasp { background:var(--bad-bg); color:var(--bad-fg); }
+  .tag.rootcheck, .tag.su { background:var(--warn-bg); color:var(--warn-fg); }
+  .tag.pif { background:var(--sel); color:var(--acc); }
   .tag.other { background:var(--tag-bg); color:var(--dim); }
   /* switch */
   .sw { position:relative; width:46px; height:26px; flex:none; }
@@ -110,7 +115,7 @@
   .sw input:checked + i::before { transform:translateX(20px); }
   .sw input:disabled + i { opacity:.5; }
   .sw input:focus-visible + i { outline:2px solid var(--acc); outline-offset:2px; }
-  #msg { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--toast-bg);
+  #msg { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--toast-bg);
          color:var(--toast-fg); padding:9px 14px; border-radius:10px; font-size:13px; opacity:0;
          transition:opacity .2s; pointer-events:none; max-width:90%; box-shadow:0 4px 16px rgba(0,0,0,.25); }
   #msg.show { opacity:1; }
@@ -152,6 +157,8 @@
   </div>
 </header>
 
+<div id="envWarn" role="alert"></div>
+
 <div id="banner"><span id="pendingTxt"></span>
   <button class="btn sm pri" id="rebootBtn" data-i18n="reboot"></button></div>
 
@@ -172,7 +179,7 @@
 <script>
 /* ---------- i18n ----------
  * To add a language: copy the "en" block, translate the values, add it to I18N.
- * Keys ending in HTML-capable text (sub, pending, noBridge) may contain <b>/<br> only.
+ * Keys ending in HTML-capable text (sub, pending, noBridge, envWarn*) may contain <b>/<br> only.
  * {n} {p} {e} are placeholders. Missing keys fall back to English.
  */
 const I18N = {
@@ -187,7 +194,13 @@ const I18N = {
     noBridge: "未检测到 WebUI 桥(ksu.exec)。<br>请在 <b>APatch → 模块 → Denylist GUI → 打开</b> 中使用本界面；若 APatch 版本不支持 WebUI，可用 WebUI X / KsuWebUI 打开本模块。",
     readFail: "读取失败：{e}", scanning: "扫描中…", scanNone: "没有发现未隐藏的崩溃 App 👍", scanFail: "扫描失败：{e}",
     confirmReboot: "现在重启手机让 denylist 生效？", rebootFail: "重启失败：{e}",
-    tagSys: "系统", tagPairip: "PairIP", tagRoot: "防Root", tagCrash: "崩溃", lang: "语言",
+    tagSys: "系统", tagPairip: "PairIP", tagRasp: "内存盾", tagRoot: "防Root", tagCrash: "崩溃",
+    tagRootApp: "已授Root", tagPif: "PIF",
+    gmsConfirm: "警告：在 Zygisk Next 强制模式(Enforced)下对 com.google.android.gms 隐藏 Root 会阻断 PIF 注入，导致 Play Integrity 无法通过。\n\n除非确认不需要 PIF，否则请保持关闭。确定仍要隐藏吗？",
+    rootAppConfirm: "{p} 当前已在 APatch 中授予 Root 权限。\n\n在 APatch 中「授予 Root」与「加入 denylist」互斥，继续隐藏将同时撤销该应用的 Root 权限。确定继续？",
+    envWarnUmount: "检测到 Zygisk Next 当前为 <b>仅卸载(Unmount Only, 2)</b>：Zygisk 模块仍会注入已排除的 App，可能导致银行/金融类应用触发内存盾闪退。建议改回 <b>强制模式(Enforced, 1)</b>，并仅放行 com.google.android.gms。",
+    envWarnOff: "检测到 Zygisk Next 的 denylist 未启用(<b>denylist_enforce={e}</b>)：本页的隐藏开关不会真正拦截模块注入。请在 Zygisk Next 中开启 <b>强制模式(Enforced, 1)</b>。",
+    lang: "语言",
     theme: "主题", themeSystem: "跟随系统", themeSystemSub: "随手机深色模式自动切换", themeLight: "浅色", themeDark: "深色" },
 
   "zh-TW": { _name: "繁體中文",
@@ -201,7 +214,13 @@ const I18N = {
     noBridge: "未偵測到 WebUI 橋接(ksu.exec)。<br>請在 <b>APatch → 模組 → Denylist GUI → 開啟</b> 中使用本介面；若 APatch 版本不支援 WebUI，可用 WebUI X / KsuWebUI 開啟本模組。",
     readFail: "讀取失敗：{e}", scanning: "掃描中…", scanNone: "沒有發現未隱藏的閃退 App 👍", scanFail: "掃描失敗：{e}",
     confirmReboot: "現在重新開機讓 denylist 生效？", rebootFail: "重新開機失敗：{e}",
-    tagSys: "系統", tagPairip: "PairIP", tagRoot: "防Root", tagCrash: "閃退", lang: "語言",
+    tagSys: "系統", tagPairip: "PairIP", tagRasp: "記憶體盾", tagRoot: "防Root", tagCrash: "閃退",
+    tagRootApp: "已授Root", tagPif: "PIF",
+    gmsConfirm: "警告：在 Zygisk Next 強制模式(Enforced)下對 com.google.android.gms 隱藏 Root 會阻斷 PIF 注入，導致 Play Integrity 無法通過。\n\n除非確定不需要 PIF，否則請保持關閉。確定仍要隱藏嗎？",
+    rootAppConfirm: "{p} 目前已在 APatch 中授予 Root 權限。\n\n在 APatch 中「授予 Root」與「加入 denylist」互斥，繼續隱藏將同時撤銷該應用的 Root 權限。確定繼續？",
+    envWarnUmount: "偵測到 Zygisk Next 目前為 <b>僅卸載(Unmount Only, 2)</b>：Zygisk 模組仍會注入已排除的 App，可能導致銀行/金融應用觸發記憶體盾閃退。建議改回 <b>強制模式(Enforced, 1)</b>，並僅放行 com.google.android.gms。",
+    envWarnOff: "偵測到 Zygisk Next 的 denylist 未啟用(<b>denylist_enforce={e}</b>)：本頁的隱藏開關不會真正攔截模組注入。請在 Zygisk Next 中開啟 <b>強制模式(Enforced, 1)</b>。",
+    lang: "語言",
     theme: "主題", themeSystem: "跟隨系統", themeSystemSub: "隨手機深色模式自動切換", themeLight: "淺色", themeDark: "深色" },
 
   "en": { _name: "English",
@@ -215,7 +234,13 @@ const I18N = {
     noBridge: "WebUI bridge (ksu.exec) not found.<br>Open this page from <b>APatch → Modules → Denylist GUI → Open</b>. If your APatch version has no WebUI support, open the module with WebUI X or KsuWebUI.",
     readFail: "Could not read the list: {e}", scanning: "Scanning…", scanNone: "No crashed apps without hidden root 👍", scanFail: "Scan failed: {e}",
     confirmReboot: "Reboot now so the denylist takes effect?", rebootFail: "Reboot failed: {e}",
-    tagSys: "System", tagPairip: "PairIP", tagRoot: "Root check", tagCrash: "Crash", lang: "Language",
+    tagSys: "System", tagPairip: "PairIP", tagRasp: "RASP", tagRoot: "Root check", tagCrash: "Crash",
+    tagRootApp: "Root", tagPif: "PIF",
+    gmsConfirm: "Warning: Hiding root from com.google.android.gms under Zygisk Next Enforced mode blocks PIF injection and breaks Play Integrity.\n\nKeep it off unless you don't use PIF. Hide root anyway?",
+    rootAppConfirm: "{p} currently has SuperUser (root) granted in APatch.\n\nRoot grant and denylist are mutually exclusive in APatch. Hiding root will revoke its root grant. Continue?",
+    envWarnUmount: "Zygisk Next is set to <b>Unmount Only (2)</b>: Zygisk modules are still injected into excluded apps, which can trigger RASP memory-shield crashes in banking apps. Switch back to <b>Enforced (1)</b> and keep only com.google.android.gms unexcluded.",
+    envWarnOff: "Zygisk Next denylist is not enforced (<b>denylist_enforce={e}</b>): switches here won't block module injection. Set Zygisk Next to <b>Enforced (1)</b>.",
+    lang: "Language",
     theme: "Theme", themeSystem: "System default", themeSystemSub: "Follows your phone's dark mode setting", themeLight: "Light", themeDark: "Dark" },
 
   "ja": { _name: "日本語",
@@ -229,7 +254,13 @@ const I18N = {
     noBridge: "WebUI ブリッジ(ksu.exec)が見つかりません。<br><b>APatch → モジュール → Denylist GUI → 開く</b> からこの画面を開いてください。お使いの APatch が WebUI に対応していない場合は、WebUI X または KsuWebUI でモジュールを開いてください。",
     readFail: "一覧を読み込めませんでした: {e}", scanning: "スキャン中…", scanNone: "Root 未隠蔽のクラッシュしたアプリはありません 👍", scanFail: "スキャンに失敗しました: {e}",
     confirmReboot: "denylist を反映するために今すぐ再起動しますか?", rebootFail: "再起動に失敗しました: {e}",
-    tagSys: "システム", tagPairip: "PairIP", tagRoot: "Root 検出", tagCrash: "クラッシュ", lang: "言語",
+    tagSys: "システム", tagPairip: "PairIP", tagRasp: "RASP", tagRoot: "Root 検出", tagCrash: "クラッシュ",
+    tagRootApp: "Root済", tagPif: "PIF",
+    gmsConfirm: "警告: Zygisk Next の強制モード(Enforced)で com.google.android.gms から Root を隠すと PIF 注入がブロックされ、Play Integrity に失敗します。\n\nPIF が不要な場合を除き OFF のままにしてください。続行しますか?",
+    rootAppConfirm: "{p} には現在 APatch で Root 権限が付与されています。\n\nAPatch では Root 付与と denylist は排他であり、隠蔽すると Root 権限が取り消されます。続行しますか?",
+    envWarnUmount: "Zygisk Next が <b>アンマウントのみ(Unmount Only, 2)</b> になっています。除外アプリにもモジュールが注入され、金融アプリの RASP でクラッシュする恐れがあります。<b>強制モード(Enforced, 1)</b> に戻し、com.google.android.gms のみ除外解除することを推奨します。",
+    envWarnOff: "Zygisk Next の denylist が強制モードではありません(<b>denylist_enforce={e}</b>)。この画面のスイッチだけではモジュール注入を防げません。<b>強制モード(Enforced, 1)</b> を有効にしてください。",
+    lang: "言語",
     theme: "テーマ", themeSystem: "システム設定に従う", themeSystemSub: "端末のダークモード設定に合わせて切り替え", themeLight: "ライト", themeDark: "ダーク" },
 
   "ko": { _name: "한국어",
@@ -243,7 +274,13 @@ const I18N = {
     noBridge: "WebUI 브리지(ksu.exec)를 찾을 수 없습니다.<br><b>APatch → 모듈 → Denylist GUI → 열기</b>에서 이 화면을 여세요. 사용 중인 APatch가 WebUI를 지원하지 않으면 WebUI X 또는 KsuWebUI로 모듈을 여세요.",
     readFail: "목록을 읽지 못했습니다: {e}", scanning: "검사 중…", scanNone: "루트를 숨기지 않은 충돌 앱이 없습니다 👍", scanFail: "검사 실패: {e}",
     confirmReboot: "denylist를 적용하려면 지금 재부팅할까요?", rebootFail: "재부팅 실패: {e}",
-    tagSys: "시스템", tagPairip: "PairIP", tagRoot: "루트 감지", tagCrash: "충돌", lang: "언어",
+    tagSys: "시스템", tagPairip: "PairIP", tagRasp: "RASP", tagRoot: "루트 감지", tagCrash: "충돌",
+    tagRootApp: "루트허용", tagPif: "PIF",
+    gmsConfirm: "경고: Zygisk Next 강제 모드(Enforced)에서 com.google.android.gms의 루트를 숨기면 PIF 주입이 차단되어 Play Integrity 통과에 실패합니다.\n\nPIF를 쓰지 않는 경우가 아니라면 꺼 두세요. 그래도 숨길까요?",
+    rootAppConfirm: "{p}에는 현재 APatch에서 루트 권한이 허용되어 있습니다.\n\nAPatch에서 루트 허용과 denylist는 함께 쓸 수 없으며, 계속하면 루트 권한이 취소됩니다. 계속할까요?",
+    envWarnUmount: "Zygisk Next가 <b>마운트 해제만(Unmount Only, 2)</b> 모드입니다. 제외된 앱에도 모듈이 주입되어 금융 앱 RASP 충돌이 발생할 수 있습니다. <b>강제 모드(Enforced, 1)</b>로 되돌리고 com.google.android.gms만 제외 해제하세요.",
+    envWarnOff: "Zygisk Next denylist가 강제 모드가 아닙니다(<b>denylist_enforce={e}</b>). 여기서 숨겨도 모듈 주입이 차단되지 않습니다. Zygisk Next에서 <b>강제 모드(Enforced, 1)</b>를 켜세요.",
+    lang: "언어",
     theme: "테마", themeSystem: "시스템 설정 따르기", themeSystemSub: "휴대폰의 다크 모드 설정에 맞춰 전환", themeLight: "라이트", themeDark: "다크" },
 
   "ru": { _name: "Русский",
@@ -257,7 +294,13 @@ const I18N = {
     noBridge: "Мост WebUI (ksu.exec) не найден.<br>Откройте эту страницу через <b>APatch → Модули → Denylist GUI → Открыть</b>. Если ваша версия APatch не поддерживает WebUI, откройте модуль в WebUI X или KsuWebUI.",
     readFail: "Не удалось прочитать список: {e}", scanning: "Поиск…", scanNone: "Упавших приложений без скрытого root нет 👍", scanFail: "Ошибка поиска: {e}",
     confirmReboot: "Перезагрузить сейчас, чтобы применить denylist?", rebootFail: "Не удалось перезагрузить: {e}",
-    tagSys: "Системное", tagPairip: "PairIP", tagRoot: "Проверка root", tagCrash: "Сбой", lang: "Язык",
+    tagSys: "Системное", tagPairip: "PairIP", tagRasp: "RASP", tagRoot: "Проверка root", tagCrash: "Сбой",
+    tagRootApp: "Root", tagPif: "PIF",
+    gmsConfirm: "Внимание: скрытие root от com.google.android.gms в режиме Enforced (Zygisk Next) блокирует внедрение PIF и ломает Play Integrity.\n\nОставьте выключенным, если используете PIF. Всё равно скрыть?",
+    rootAppConfirm: "Приложению {p} сейчас выдан доступ Root в APatch.\n\nВ APatch выдача root и denylist несовместимы: включение скроет root и отзовёт права. Продолжить?",
+    envWarnUmount: "Zygisk Next работает в режиме <b>Только размонтирование (Unmount Only, 2)</b>: модули всё равно внедряются в приложения из списка и могут вызывать сбои RASP в банках. Переключите на <b>Enforced (1)</b>, оставив открытым только com.google.android.gms.",
+    envWarnOff: "Режим denylist в Zygisk Next не принудительный (<b>denylist_enforce={e}</b>): переключатели не остановят внедрение модулей. Включите <b>Enforced (1)</b> в Zygisk Next.",
+    lang: "Язык",
     theme: "Тема", themeSystem: "Как в системе", themeSystemSub: "Следует настройке тёмной темы телефона", themeLight: "Светлая", themeDark: "Тёмная" },
 
   "es": { _name: "Español",
@@ -271,7 +314,13 @@ const I18N = {
     noBridge: "No se encontró el puente WebUI (ksu.exec).<br>Abre esta página desde <b>APatch → Módulos → Denylist GUI → Abrir</b>. Si tu versión de APatch no admite WebUI, abre el módulo con WebUI X o KsuWebUI.",
     readFail: "No se pudo leer la lista: {e}", scanning: "Buscando…", scanNone: "No hay apps cerradas sin root oculto 👍", scanFail: "Error al buscar: {e}",
     confirmReboot: "¿Reiniciar ahora para aplicar la denylist?", rebootFail: "Error al reiniciar: {e}",
-    tagSys: "Sistema", tagPairip: "PairIP", tagRoot: "Detecta root", tagCrash: "Cierre", lang: "Idioma",
+    tagSys: "Sistema", tagPairip: "PairIP", tagRasp: "RASP", tagRoot: "Detecta root", tagCrash: "Cierre",
+    tagRootApp: "Root", tagPif: "PIF",
+    gmsConfirm: "Aviso: ocultar root a com.google.android.gms en modo Enforced de Zygisk Next bloquea la inyección de PIF y rompe Play Integrity.\n\nDéjalo desactivado salvo que no uses PIF. ¿Ocultar de todos modos?",
+    rootAppConfirm: "{p} tiene actualmente permisos Root concedidos en APatch.\n\nEn APatch, root y denylist son excluyentes: ocultarlo revocará su permiso Root. ¿Continuar?",
+    envWarnUmount: "Zygisk Next está en modo <b>Solo desmontar (Unmount Only, 2)</b>: los módulos siguen inyectándose y pueden causar cierres RASP en apps bancarias. Cambia a <b>Enforced (1)</b> y deja sin excluir solo a com.google.android.gms.",
+    envWarnOff: "La denylist de Zygisk Next no está forzada (<b>denylist_enforce={e}</b>): estos interruptores no bloquearán la inyección de módulos. Activa <b>Enforced (1)</b> en Zygisk Next.",
+    lang: "Idioma",
     theme: "Tema", themeSystem: "Predeterminado del sistema", themeSystemSub: "Sigue el modo oscuro del teléfono", themeLight: "Claro", themeDark: "Oscuro" },
 };
 const LANG_KEY = "denylist_gui.lang";
@@ -294,6 +343,17 @@ function t(key, vars) {
   return vars ? s.replace(/\{(\w+)\}/g, (m, n) => (n in vars ? vars[n] : m)) : s;
 }
 
+function renderEnvWarn() {
+  const box = document.getElementById("envWarn");
+  if (!envInfo || envInfo.zygisk !== "zygisknext" || envInfo.enforce === "1") {
+    box.classList.remove("show"); box.innerHTML = ""; return;
+  }
+  box.innerHTML = envInfo.enforce === "2"
+    ? t("envWarnUmount")
+    : t("envWarnOff", { e: envInfo.enforce || "unknown" });
+  box.classList.add("show");
+}
+
 function applyStatic() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = t(el.dataset.i18n));
@@ -304,6 +364,7 @@ function applyStatic() {
   updateThemeBtn();
   document.getElementById("sysBtn").textContent = t(showSys ? "sysOn" : "sysOff");
   document.getElementById("pendingTxt").innerHTML = t("pending", { n: changed });
+  renderEnvWarn();
 }
 
 function setLang(l) {
@@ -315,8 +376,11 @@ function setLang(l) {
 
 /* ---------- app ---------- */
 const CTL = "sh /data/adb/modules/denylist_gui/denyctl.sh";
-const state = new Map();   // pkg -> 0/1
-const sys = new Set();     // system apps
+const GMS_PKG = "com.google.android.gms";
+const state = new Map();     // pkg -> 0/1 (exclude)
+const sys = new Set();       // system apps
+const rootApps = new Set();  // APatch allow=1 apps
+let envInfo = null;          // { apatch, zygisk, enforce }
 let filter = "all", changed = 0, showSys = false;
 let listStatus = { kind: "loading" };   // loading | ok | error
 let scanState = null;                   // null | {kind:"loading"} | {kind:"ok", hits} | {kind:"error", msg}
@@ -330,7 +394,7 @@ function sh(cmd) {
     const cb = "__dg" + Date.now() + Math.floor(Math.random() * 1e6);
     window[cb] = (errno, stdout, stderr) => {
       delete window[cb];
-      Number(errno) === 0 ? resolve(stdout || "") : reject(new Error(stderr || "errno " + errno));
+      Number(errno) === 0 ? resolve(stdout || "") : reject(new Error(stderr || stdout || "errno " + errno));
     };
     try { ksu.exec(cmd, "{}", cb); } catch (e) { delete window[cb]; reject(e); }
   });
@@ -356,15 +420,19 @@ function msgLi(cls, text, html) {
   html ? (li.innerHTML = text) : (li.textContent = text);
   return li;
 }
+function addTag(parent, cls, text) {
+  const s = document.createElement("span"); s.className = "tag " + cls; s.textContent = text;
+  parent.appendChild(s);
+}
 
 function row(pkg, tag) {
   const li = document.createElement("li"); li.className = "app"; li.dataset.pkg = pkg;
   const name = document.createElement("div"); name.className = "name"; name.textContent = pkg;
-  if (sys.has(pkg)) { const s = document.createElement("span"); s.className = "tag other"; s.textContent = t("tagSys"); name.appendChild(s); }
+  if (sys.has(pkg)) addTag(name, "other", t("tagSys"));
+  if (rootApps.has(pkg)) addTag(name, "su", t("tagRootApp"));
+  if (pkg === GMS_PKG) addTag(name, "pif", t("tagPif"));
   if (tag) {
-    const tg = document.createElement("span"); tg.className = "tag " + tag;
-    tg.textContent = t({ pairip: "tagPairip", rootcheck: "tagRoot", other: "tagCrash" }[tag] || "tagCrash");
-    name.appendChild(tg);
+    addTag(name, tag, t({ pairip: "tagPairip", rasp: "tagRasp", rootcheck: "tagRoot", other: "tagCrash" }[tag] || "tagCrash"));
   }
   const lab = document.createElement("label"); lab.className = "sw";
   const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = state.get(pkg) === 1;
@@ -406,33 +474,63 @@ function renderScan() {
 
 async function setPkg(pkg, on, el) {
   if (!safe(pkg)) return toast(t("badPkg"));
+  let force = false;
+  if (on && pkg === GMS_PKG && !confirm(t("gmsConfirm"))) {
+    if (el) el.checked = false;
+    return;
+  }
+  if (on && rootApps.has(pkg)) {
+    if (!confirm(t("rootAppConfirm", { p: pkg }))) {
+      if (el) el.checked = false;
+      return;
+    }
+    force = true;
+  }
   el && (el.disabled = true);
   try {
-    const out = await sh(`${CTL} ${on ? "add" : "del"} ${pkg}`);
+    const cmd = on ? `${CTL} add ${pkg}${force ? " force" : ""}` : `${CTL} del ${pkg}`;
+    const out = await sh(cmd);
     if (!out.includes("OK")) throw new Error(out || t("noReply"));
-    state.set(pkg, on ? 1 : 0); bump(); counts();
+    state.set(pkg, on ? 1 : 0);
+    if (on && force) rootApps.delete(pkg);
+    bump(); counts();
     toast(t(on ? "hid" : "unhid", { p: pkg }));
     document.querySelectorAll(`li.app[data-pkg="${pkg}"] input`).forEach(i => i.checked = on);
-    if (filter !== "all") render();
+    if (filter !== "all" || force) render();
   } catch (e) {
     toast(t("fail", { e: e.message }));
     el && (el.checked = !on);
   } finally { el && (el.disabled = false); }
 }
 
+async function loadStatus() {
+  try {
+    const out = await sh(`${CTL} status`);
+    const info = {};
+    out.split("\n").forEach(l => {
+      const i = l.indexOf("=");
+      if (i > 0) info[l.slice(0, i).trim()] = l.slice(i + 1).trim();
+    });
+    envInfo = info;
+    renderEnvWarn();
+  } catch (e) { /* status check is advisory only */ }
+}
+
 async function load() {
   listStatus = { kind: "loading" }; render();
   try {
     const out = await sh(`${CTL} list`);
-    state.clear(); sys.clear();
+    state.clear(); sys.clear(); rootApps.clear();
     out.split("\n").forEach(l => {
-      const [p, f, k] = l.trim().split("|");
+      const [p, f, k, a] = l.trim().split("|");
       if (!p || !safe(p)) return;
       state.set(p, f === "1" ? 1 : 0);
       if (k === "s") sys.add(p);
+      if (a === "1") rootApps.add(p);
     });
     listStatus = { kind: "ok" };
     counts();
+    loadStatus();
   } catch (e) {
     listStatus = { kind: "error", msg: e.message };
   }
@@ -450,7 +548,6 @@ async function scan() {
   renderScan();
 }
 
-/* ---------- wiring ---------- */
 /* ---------- theme ---------- */
 const THEME_KEY = "denylist_gui.theme";
 const THEMES = ["system", "light", "dark"];
